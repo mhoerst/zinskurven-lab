@@ -38,7 +38,7 @@ pages:
       fi
     - npm test
     - mkdir -p public
-    - cp -r index.html sw.js manifest.webmanifest src vendor icons data public/
+    - cp -r index.html sw.js manifest.webmanifest src vendor icons data notebooks public/
     - cp README.md public/README.md
     - ls -la public public/data
   artifacts:

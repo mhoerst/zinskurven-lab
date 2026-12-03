@@ -29,6 +29,10 @@ Nur öffentliche Marktdaten (EZB) und synthetische Beispieldaten – keine Bankd
 ## Grenzen (bewusst)
 Staatskurve statt Swap-/€STR-Kurve; Δr am Bucket-Knoten statt Dreiecks-Gewichtung; keine Kreuz-Gammas, keine Spreads/Optionen; aufsichtlich wird voll neu bewertet, hier linear (± Konvexität); *t* im Schock ist die Bucket-Laufzeit statt Bandmitte. Rechenhilfe, kein Ersatz für das offizielle IRRBB-Meldewesen.
 
+## Jupyter-Notebooks
+
+Siehe [`notebooks/README.md`](notebooks/README.md) – 7 Notebooks (Daten, NS/Svensson, PCA, Prognoseturnier, ΔEVE/ΔNII, CSRBB, Übungen) mit HTML-Export unter `notebooks/html/`.
+
 ## Entwicklung
 ```
 npm test                 # Unit-Tests (Node ≥ 20, keine Abhängigkeiten): Handrechnungen, EZB-Abgleich, Parser, Schocks
