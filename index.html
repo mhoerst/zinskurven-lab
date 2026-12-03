@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zinskurven-Lab – PV01 &amp; Key-Rate-Sensitivitäten auf aktuelle Zinsen</title>
+<meta name="description" content="Key-Rate-Sensitivitäten (PV01) je Laufzeit-Bucket auf die aktuelle EZB-Zinskurve anwenden: P&amp;L-Attribution und IRRBB-Schocks. Offline-fähig, ohne Backend.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="src/style.css">
+<script>try{var t=localStorage.getItem('zkl.theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt</a>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--c1)"/><path d="M5 23 C11 22 12 13 17 12 S25 9 28 7" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="17" cy="12" r="2.4" fill="#fff"/></svg>
+    <div><h1>Zinskurven-Lab</h1><p>PV01 / Key-Rate-Sensitivitäten auf aktuelle EUR-Zinsen</p></div>
+  </div>
+  <div class="status" id="status" role="status" aria-live="polite"><span class="dot"></span><span id="statusText">Lade Kurve …</span></div>
+  <div class="tools">
+    <button class="btn ghost" id="btnRefresh" title="Kurve neu von der EZB laden">⟳ Aktualisieren</button>
+    <label class="switch" title="Lernhinweise in allen Reitern einblenden"><input type="checkbox" id="learnToggle"><span>Lernhinweise</span></label>
+    <button class="btn ghost" id="btnTheme" aria-label="Darstellung wechseln" title="Hell/Dunkel">◐</button>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="Bereiche">
+  <button role="tab" id="tab-portfolio" aria-controls="p-portfolio" aria-selected="true">1 · Sensitivitäten</button>
+  <button role="tab" id="tab-kurve" aria-controls="p-kurve" aria-selected="false">2 · Kurve &amp; P&amp;L</button>
+  <button role="tab" id="tab-szenarien" aria-controls="p-szenarien" aria-selected="false">3 · Szenarien</button>
+  <button role="tab" id="tab-lernen" aria-controls="p-lernen" aria-selected="false">4 · Lernmodus</button>
+</nav>
+
+<main id="main">
+<div class="notice" id="notice" hidden></div>
+
+<section id="p-portfolio" role="tabpanel" aria-labelledby="tab-portfolio">
+  <div class="grid two">
+    <div class="card">
+      <div class="card-h"><h2>Sensitivitäten je Bucket</h2><span class="pill">EUR</span></div>
+      <div class="conv"><strong>Vorzeichenkonvention:</strong> KR01 = Änderung des Barwerts in <b>EUR bei +1 bp</b> Zinsanstieg im Bucket. Long-Anleihe → <b>negativ</b>, Verbindlichkeit/Receiver-Zahler → <b>positiv</b>. Gamma (optional) in EUR/bp²: ΔPV = KR01·Δr + ½·Γ·Δr².</div>
+      <div class="learn-hint">Ein <em>Key-Rate-01</em> misst die Barwertänderung, wenn nur der Zins <u>eines</u> Laufzeitpunkts um 1 bp steigt. Die Summe über alle Buckets ist das klassische PV01 (Parallelverschiebung).</div>
+      <div class="table-wrap">
+        <table class="tbl edit" id="bucketTable">
+          <thead><tr><th>Laufzeit</th><th class="num">Jahre</th><th class="num">KR01 (EUR / bp)</th><th class="num">Gamma (EUR / bp²)</th><th class="num">Zins aktuell</th><th></th></tr></thead>
+          <tbody id="bucketBody"></tbody>
+          <tfoot><tr><td colspan="2">Summe (PV01)</td><td class="num" id="sumKr">–</td><td class="num" id="sumGa">–</td><td colspan="2"></td></tr></tfoot>
+        </table>
+      </div>
+      <div class="row gap">
+        <button class="btn" id="btnAddRow">＋ Bucket</button>
+        <button class="btn ghost" id="btnPasteToggle">📋 Aus Excel/CSV einfügen</button>
+        <button class="btn ghost" id="btnSample">Beispiel laden</button>
+        <button class="btn ghost danger" id="btnClear">Leeren</button>
+      </div>
+      <div id="pasteBox" hidden class="paste">
+        <label for="pasteArea">Spalten: <code>Laufzeit ⇥ KR01 ⇥ Gamma (optional)</code> – aus Excel kopieren oder CSV (Trennzeichen Tab, ; oder ,). Deutsche und englische Zahlen werden erkannt.</label>
+        <textarea id="pasteArea" rows="6" spellcheck="false" placeholder="3M&#9;1200&#10;1Y&#9;-2500&#10;5Y&#9;-14500&#9;5"></textarea>
+        <div class="row gap"><button class="btn" id="btnPasteApply">Übernehmen (ersetzt Tabelle)</button><button class="btn ghost" id="btnPasteAppend">Anhängen / ergänzen</button><span class="msg" id="pasteMsg"></span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>Portfolio speichern &amp; teilen</h2></div>
+      <label class="fld"><span>Name</span><input id="pfName" type="text" value="Mein Portfolio" autocomplete="off"></label>
+      <div class="row gap wrap">
+        <button class="btn" id="btnSave">💾 Lokal speichern</button>
+        <select id="pfList" aria-label="Gespeicherte Portfolios"></select>
+        <button class="btn ghost" id="btnLoad">Laden</button>
+        <button class="btn ghost danger" id="btnDelete">Löschen</button>
+      </div>
+      <hr>
+      <div class="row gap wrap">
+        <button class="btn ghost" id="btnExportJson">Export JSON</button>
+        <button class="btn ghost" id="btnExportCsv">Export CSV (Excel)</button>
+        <label class="btn ghost file">Import …<input type="file" id="fileImport" accept=".json,.csv,.txt,application/json,text/csv" hidden></label>
+      </div>
+      <p class="muted small">Gespeichert wird ausschließlich im Browser (localStorage) dieses Geräts. Es gibt keinen Server und keine Übertragung. Die Beispielwerte sind <b>synthetisch</b>; vor Eingabe echter Bankdaten gelten die internen Vorgaben (Datenschutz/Informationssicherheit).</p>
+      <hr>
+      <h3>Datenquelle</h3>
+      <dl class="meta" id="metaBox"></dl>
+    </div>
+  </div>
+</section>
+
+<section id="p-kurve" role="tabpanel" aria-labelledby="tab-kurve" hidden>
+  <div class="card controls">
+    <div class="row gap wrap">
+      <label class="fld inline"><span>Vergleich mit</span>
+        <select id="cmpMode">
+          <option value="1D">Vortag (1 Handelstag)</option><option value="1W">vor 1 Woche</option><option value="1M" selected>vor 1 Monat</option><option value="3M">vor 3 Monaten</option><option value="YTD">Jahresbeginn (YTD)</option><option value="date">Datum wählen …</option>
+        </select></label>
+      <label class="fld inline" id="cmpDateWrap" hidden><span>Datum</span><input type="date" id="cmpDate"></label>
+      <span class="muted" id="cmpInfo"></span>
+    </div>
+  </div>
+  <div class="kpis" id="kpis"></div>
+  <div class="grid two">
+    <figure class="card"><figcaption><h2>Aktuelle Zinskurve</h2><span class="muted small" id="curveCap"></span></figcaption><div id="chCurve"></div></figure>
+    <figure class="card"><figcaption><h2>Zinsänderung je Bucket</h2><span class="muted small">Δr in bp (aktuell − Vergleich)</span></figcaption><div id="chDelta"></div></figure>
+  </div>
+  <figure class="card full"><figcaption><h2>P&amp;L-Attribution je Bucket</h2><span class="muted small">Σ KR01ᵢ · Δrᵢ (+ ½ Γᵢ Δrᵢ²) – Wasserfall in EUR</span></figcaption><div id="chPnl"></div></figure>
+  <div class="card"><div class="card-h"><h2>Detailtabelle</h2></div><div class="table-wrap"><table class="tbl" id="attrTable"></table></div>
+    <div class="learn-hint">Das Vorzeichen: Steigen die Zinsen (Δr &gt; 0) und ist KR01 negativ (Long-Position), ist der Beitrag negativ – ein Barwertverlust.</div>
+    <p class="muted small">Hinweis: Die Sensitivitäten werden auf die <b>EZB-AAA-Staatsanleihekurve</b> angewandt (Spotraten, stetige Verzinsung). Für Swap-/€STR-basierte Bewertungen ist das nur ein Näherungswert; die Kurvenänderungen können dort abweichen (Spread Staat–Swap). Der Overnight-Satz €STR wird nur als Referenzpunkt gezeigt.</p></div>
+</section>
+
+<section id="p-szenarien" role="tabpanel" aria-labelledby="tab-szenarien" hidden>
+  <div class="card controls">
+    <div class="row gap wrap">
+      <label class="chk"><input type="checkbox" id="optFloor" checked> Post-Schock-Floor anwenden (−1,5 % + 3 bp/Jahr)</label>
+      <span class="muted small" id="gammaInfo"></span>
+    </div>
+  </div>
+  <div class="grid two wide-left">
+    <div class="card">
+      <div class="card-h"><h2>ΔPV je Szenario</h2><span class="pill" id="worstPill"></span></div>
+      <div class="table-wrap"><table class="tbl" id="scenTable"></table></div>
+      <div class="learn-hint">Der <em>schlechteste Fall</em> ist das Szenario mit dem kleinsten (negativsten) ΔPV – im aufsichtlichen Ausreißertest wird dieser Wert mit 15 % des Kernkapitals verglichen (hier nur ΔPV, nicht ΔEVE-Bilanz).</div>
+    </div>
+    <figure class="card"><figcaption><h2>ΔPV nach Szenario</h2><span class="muted small">Summe über alle Buckets, EUR</span></figcaption><div id="chScen"></div></figure>
+  </div>
+  <div class="grid two">
+    <figure class="card"><figcaption><h2 id="selTitle">Szenario</h2><span class="muted small">ΔPV-Wasserfall je Bucket</span></figcaption><div id="chScenWf"></div></figure>
+    <div class="card"><div class="card-h"><h2>Schock &amp; ΔPV je Bucket</h2></div><div class="table-wrap"><table class="tbl" id="selTable"></table></div></div>
+  </div>
+  <div class="card">
+    <div class="card-h"><h2>Eigenes Szenario (Bucket-Schocks)</h2></div>
+    <div class="row gap wrap">
+      <label class="fld inline"><span>Name</span><input id="cuName" type="text" value="Eigenes Szenario"></label>
+      <label class="fld inline"><span>Parallel setzen (bp)</span><input id="cuPar" type="text" inputmode="decimal" value="50" size="5"></label>
+      <button class="btn ghost" id="cuApplyPar">Auf alle Buckets</button>
+      <button class="btn ghost" id="cuFromHist">Aus Vergleichszeitraum übernehmen</button>
+      <button class="btn ghost" id="cuZero">Nullen</button>
+    </div>
+    <div class="table-wrap"><table class="tbl edit" id="cuTable"></table></div>
+    <p class="muted small">Schocks in bp je Bucket (positiv = Zinsanstieg). Das eigene Szenario wird in der Szenarienübersicht mitgerechnet; der Floor gilt nur für die sechs aufsichtlichen Schocks.</p>
+  </div>
+  <div class="card" id="matrixCard"><div class="card-h"><h2>Matrix: ΔPV je Szenario × Bucket</h2></div><div class="table-wrap"><table class="tbl heat" id="matrixTable"></table></div></div>
+  <div class="card prose">
+    <h2>Grundlagen der sechs Schocks (EUR)</h2>
+    <p>Schockgrößen für EUR nach <b>EBA/GL/2018/02, Anhang III, Tabelle 1</b> und <b>Delegierter Verordnung (EU) 2024/856, Anhang I</b>: <b>parallel 200 bp, kurz 250 bp, lang 100 bp</b>. Parametrisierung (Art. 2 der VO), mit <i>t</i> = Laufzeit in Jahren:</p>
+    <p class="eq">$$\Delta R_{\mathrm{par}}=\pm 200,\quad \Delta R_{\mathrm{short}}(t)=\pm 250\,e^{-t/4},\quad \Delta R_{\mathrm{long}}(t)=\pm 100\,\bigl(1-e^{-t/4}\bigr)$$
+    $$\Delta R_{\mathrm{steep}}=-0{,}65\,|\Delta R_{\mathrm{short}}|+0{,}9\,|\Delta R_{\mathrm{long}}|,\qquad \Delta R_{\mathrm{flat}}=+0{,}8\,|\Delta R_{\mathrm{short}}|-0{,}6\,|\Delta R_{\mathrm{long}}|$$</p>
+    <p>Post-Schock-Floor (Art. 2 Abs. 7): −150 bp bei Laufzeit 0, +3 bp je Jahr, 0 % ab 50 Jahren; liegt der beobachtete Zins darunter, gilt dieser.</p>
+    <ul class="small">
+      <li>In der Verordnung ist <i>t<sub>k</sub></i> der <b>Mittelpunkt</b> des k-ten Laufzeitbands. Hier wird – passend zu Key-Rate-Knoten – die <b>Bucket-Laufzeit selbst</b> verwendet.</li>
+      <li>Die BCBS-Neukalibrierung von 2024 (d578) ist in der EU noch nicht übernommen; die obigen EU-Werte gelten weiter.</li>
+      <li>Aufsichtlich wird der Barwert voll neu bewertet; hier wird <b>linear (± Konvexität)</b> approximiert. Bei 200–250 bp ist die Näherung spürbar ungenau – Gamma je Bucket verbessert sie.</li>
+    </ul>
+    <p class="small">Quellen: <a href="https://eur-lex.europa.eu/legal-content/DE/TXT/?uri=CELEX:32024R0856" target="_blank" rel="noopener">Delegierte VO (EU) 2024/856 (EUR-Lex)</a> · <a href="https://www.eba.europa.eu/regulation-and-policy/supervisory-review-and-evaluation-srep-and-pillar-2/guidelines-management-interest-rate-risk-arising-non-trading-book-activities" target="_blank" rel="noopener">EBA/GL/2018/02</a> · <a href="https://www.bis.org/basel_framework/chapter/SRP/31.htm" target="_blank" rel="noopener">BCBS SRP31</a></p>
+  </div>
+</section>
+
+<section id="p-lernen" role="tabpanel" aria-labelledby="tab-lernen" hidden>
+  <div class="grid two">
+    <div class="card prose">
+      <h2>PV01 &amp; Key-Rate-Duration</h2>
+      <h3>PV01 / DV01</h3>
+      <p>Das <b>PV01</b> ist die Barwertänderung bei einer Parallelverschiebung der Kurve um +1 bp:
+      $$\mathrm{PV01}=\frac{\partial\,\mathrm{PV}}{\partial r}\cdot 10^{-4}\;\approx\;\mathrm{PV}\bigl(r+1\,\mathrm{bp}\bigr)-\mathrm{PV}(r)$$
+      Für eine Long-Anleihe ist es negativ (Zinsanstieg → Barwertverlust). Dieses Tool nutzt durchgängig diese Vorzeichenkonvention: <b>EUR je +1 bp</b>.</p>
+      <h3>Key-Rate-01 (KR01)</h3>
+      <p>Statt die ganze Kurve zu verschieben, hebt man nur einen Knotenpunkt <i>i</i> (z. B. 5Y) an – mit linear auslaufendem Dreieck zu den Nachbarknoten. Das Ergebnis ist die Sensitivität <b>je Bucket</b>:
+      $$\mathrm{KR01}_i=\frac{\partial\,\mathrm{PV}}{\partial r_i}\cdot 10^{-4},\qquad \sum_i \mathrm{KR01}_i\approx \mathrm{PV01}$$
+      Die <b>Key-Rate-Duration</b> ist dasselbe, normiert auf den Barwert: $D_i=-\mathrm{KR01}_i/(\mathrm{PV}\cdot 10^{-4})$.</p>
+      <h3>Lineare Näherung &amp; P&amp;L-Attribution</h3>
+      <p>Für kleine Zinsänderungen $\Delta r_i$ (in bp) gilt
+      $$\Delta\mathrm{PV}\approx\sum_i \mathrm{KR01}_i\cdot\Delta r_i$$
+      Genau das ist die <b>P&amp;L-Attribution</b> im Tab „Kurve &amp; P&amp;L“: Jeder Bucket trägt $\mathrm{KR01}_i\cdot\Delta r_i$ bei. Bei großen Schocks kommt die Krümmung ins Spiel:
+      $$\Delta\mathrm{PV}\approx\sum_i\Bigl(\mathrm{KR01}_i\,\Delta r_i+\tfrac12\,\Gamma_i\,\Delta r_i^{2}\Bigr)$$
+      mit $\Gamma_i$ in EUR/bp². Für Anleihen ist $\Gamma>0$ (positive Konvexität) – das Linearmodell überschätzt Verluste bei Zinsanstieg und unterschätzt Gewinne bei Zinsrückgang. Kreuz-Gamma zwischen Buckets wird vernachlässigt.</p>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>Mini-Labor: wie gut ist die Näherung?</h2></div>
+      <p class="small muted">Nullkuponanleihe, Nominal 1 Mio. EUR, stetige Verzinsung: $PV=N\,e^{-yT}$.</p>
+      <div class="row gap wrap">
+        <label class="fld inline"><span>Laufzeit T</span><select id="labT"><option>2</option><option>5</option><option selected>10</option><option>20</option><option>30</option></select></label>
+        <label class="fld inline"><span>Zins y (%)</span><input id="labY" type="text" inputmode="decimal" value="3" size="4"></label>
+      </div>
+      <label class="fld"><span>Zinsschock: <b id="labShockV">+100</b> bp</span><input type="range" id="labShock" min="-300" max="300" step="5" value="100"></label>
+      <div class="table-wrap"><table class="tbl" id="labTable"></table></div>
+      <div id="chLab"></div>
+    </div>
+  </div>
+  <div class="card prose">
+    <h2>So liest du die Ergebnisse</h2>
+    <ul>
+      <li><b>Δr in bp:</b> Differenz der EZB-Spotrate am Bucket-Laufzeitpunkt zwischen heute und Vergleichsdatum, ×100.</li>
+      <li><b>Waterfall:</b> Zeigt, welche Laufzeitbereiche das Ergebnis treiben – nützlich, um Hedge-Lücken zu finden.</li>
+      <li><b>Schlechtester Fall:</b> Kleinster Gesamt-ΔPV der sechs Aufsichtsschocks (und eigener Szenarien).</li>
+      <li><b>Grenzen:</b> Keine Basisrisiken (Spreads, Floors, Optionen), keine Kreuz-Gammas, Staatskurve statt Swapkurve, Knoten-Δr statt Dreiecks-Gewichtung.</li>
+    </ul>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <span>Zinskurven-Lab · statische Web-App, kein Backend · Daten: <a href="https://data.ecb.europa.eu/data/datasets/YC" target="_blank" rel="noopener">EZB Euro area yield curves</a> (AAA-Staatsanleihen, Svensson) · €STR: EZB</span>
+  <span>Kein Anlage-/Risikomanagement-Rat; Rechenhilfe mit Näherungen. KaTeX (MIT) lokal gebündelt.</span>
+</footer>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="vendor/katex/katex.min.js"></script>
+<script src="vendor/katex/auto-render.min.js"></script>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>
