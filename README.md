@@ -13,8 +13,14 @@ Nur öffentliche Marktdaten (EZB) und synthetische Beispieldaten – keine Bankd
 6. **Lernmodus** mit KaTeX (lokal gebündelt, funktioniert offline).
 7. **Portfolios** lokal speichern (localStorage), Export/Import JSON & CSV.
 
+8. **CSRBB** (Reiter 4): CS01 und ΔPV je Rating × Laufzeit-Bucket, Spread-Schocks je Rating editierbar, volle Neubewertung vs. lineare Näherung (Konvexität). **Portfolio, Spreads und Schocks sind illustrative Beispieldaten** (EBA/GL/2022/14 schreibt keine Standardschocks vor).
+9. **ΔEVE / ΔNII** (Reiter 5): synthetisches Bankbuch (bullet/Annuität/variabel/NMD), ΔEVE unter den sechs Szenarien mit exakten Cashflow-Laufzeiten, ΔNII 12 M bei konstanter Bilanz, Ausreißertest (EVE −15 % T1; NII-Schwelle einstellbar, Standard 5 %) gegen eingegebenes Tier 1, EVE-Key-Rate-01 → Übernahme in Reiter 1 (Σ KR01 = PV01).
+10. **Backtest** (Reiter 6): Random Walk vs. Nelson-Siegel (konstante Faktoren) vs. dynamisches NS (Diebold-Li, AR(1)) vs. Svensson-AR(1) auf echten EZB-Monatsendwerten ab 2004, RMSE je Laufzeit/Horizont (1/3/6/12 M.), Verhältnis zum Random Walk, Teilperioden.
+11. **Praktikanten-Guide** (Reiter 7, `src/guide.md`): didaktisch, Schätzen-vor-Aufdecken, Mischübungen, Kalibrierungslog (Tipps werden lokal gespeichert).
+
 ## Daten
 * Quelle: EZB, *Euro area yield curves*, AAA-Staatsanleihen (Svensson, Spotraten, stetige Verzinsung), Datensatz `YC/B.U2.EUR.4F.G_N_A.SV_C_YM` (β0–β3, τ1, τ2). Die Kurve wird aus den Svensson-Parametern für beliebige Bucket-Laufzeiten berechnet.
+* Historie für den Backtest: `scripts/fetch-history.mjs` → `data/history.json` (Spotraten 3M–30Y und Svensson-Parameter, letzter Handelstag je Monat, 09/2004 ff.; Abruf mit `npm run fetch:history`, CI aktualisiert bei jedem Lauf).
 * €STR: `EST/B.EU000A2X2A25.WT` (nur Referenzpunkt in der Grafik).
 * Lade-Reihenfolge: **Live-Abruf der EZB-API** → statische `data/curve.json` (von der CI geschrieben) → zuletzt im Browser gespeicherte Kurve. Die App zeigt Herkunft und Stichtag oben an.
 * **CORS**: Die EZB-Data-API sendet `access-control-allow-origin: *` (geprüft am 03.12.2026), Browseraufrufe funktionieren daher direkt. Falls das geändert wird oder ein Firmenproxy blockt, greift automatisch die CI-Variante: `.gitlab-ci.yml` holt die Daten per `scripts/fetch-curve.mjs` bei jedem Pipeline-Lauf und veröffentlicht sie als `data/curve.json` mit der Seite. Für tägliche Aktualisierung einen **Pipeline-Zeitplan** anlegen (CI/CD → Zeitpläne, z. B. `30 18 * * 1-5`).
@@ -27,6 +33,7 @@ Staatskurve statt Swap-/€STR-Kurve; Δr am Bucket-Knoten statt Dreiecks-Gewich
 ```
 npm test                 # Unit-Tests (Node ≥ 20, keine Abhängigkeiten): Handrechnungen, EZB-Abgleich, Parser, Schocks
 npm run fetch            # data/curve.json von der EZB aktualisieren
+npm run fetch:history    # data/history.json (Backtest) von der EZB aktualisieren
 npm run serve            # http://localhost:8080 (ES-Module brauchen http, nicht file://)
 npm i && npm run e2e     # Headless-Browsertest mit Playwright (benötigt Chrome/Chromium)
 ```
