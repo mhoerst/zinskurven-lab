@@ -1,0 +1,10 @@
+# Getestet mit Python 3.12 (Dezember 2026). Mindestversionen; neuere Versionen sollten laufen.
+numpy>=2.0
+pandas>=2.2
+scipy>=1.13
+matplotlib>=3.8
+requests>=2.31
+jupyterlab>=4.2
+ipykernel>=6.29
+nbconvert>=7.16
+nbclient>=0.10
