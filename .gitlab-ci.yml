@@ -1,0 +1,42 @@
+# Zinskurven-Lab – Tests, EZB-Kurve aktualisieren, GitLab Pages veröffentlichen.
+# Die Kurve wird bei jedem Pipeline-Lauf (Push auf main, Zeitplan) frisch von der EZB geholt und als
+# statische data/curve.json mit der Seite veröffentlicht. Zeitplan: CI/CD → Zeitpläne → z. B. werktags 18:30 UTC (EZB publiziert gegen 11 Uhr CET).
+# Schlägt der Abruf fehl, bleibt die zuletzt eingecheckte data/curve.json im Deployment (Pipeline wird trotzdem grün).
+
+stages: [test, deploy]
+
+default:
+  image: node:22-alpine
+
+test:
+  stage: test
+  script:
+    - node --version
+    - npm test
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+
+pages:
+  stage: deploy
+  needs: [test]
+  script:
+    - |
+      if node scripts/fetch-curve.mjs data/curve.json.new 2; then
+        mv data/curve.json.new data/curve.json
+      else
+        echo "WARNUNG: EZB-Abruf fehlgeschlagen – nutze eingecheckte data/curve.json"
+        rm -f data/curve.json.new
+      fi
+    - npm test
+    - mkdir -p public
+    - cp -r index.html sw.js manifest.webmanifest src vendor icons data public/
+    - cp README.md public/README.md
+    - ls -la public public/data
+  artifacts:
+    paths: [public]
+    expire_in: 1 week
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "schedule"
