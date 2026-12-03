@@ -31,7 +31,11 @@
   <button role="tab" id="tab-portfolio" aria-controls="p-portfolio" aria-selected="true">1 · Sensitivitäten</button>
   <button role="tab" id="tab-kurve" aria-controls="p-kurve" aria-selected="false">2 · Kurve &amp; P&amp;L</button>
   <button role="tab" id="tab-szenarien" aria-controls="p-szenarien" aria-selected="false">3 · Szenarien</button>
-  <button role="tab" id="tab-lernen" aria-controls="p-lernen" aria-selected="false">4 · Lernmodus</button>
+  <button role="tab" id="tab-csrbb" aria-controls="p-csrbb" aria-selected="false">4 · CSRBB</button>
+  <button role="tab" id="tab-eve" aria-controls="p-eve" aria-selected="false">5 · ΔEVE / ΔNII</button>
+  <button role="tab" id="tab-backtest" aria-controls="p-backtest" aria-selected="false">6 · Backtest</button>
+  <button role="tab" id="tab-guide" aria-controls="p-guide" aria-selected="false">7 · Praktikanten-Guide</button>
+  <button role="tab" id="tab-lernen" aria-controls="p-lernen" aria-selected="false">8 · Lernmodus</button>
 </nav>
 
 <main id="main">
@@ -152,6 +156,79 @@
     </ul>
     <p class="small">Quellen: <a href="https://eur-lex.europa.eu/legal-content/DE/TXT/?uri=CELEX:32024R0856" target="_blank" rel="noopener">Delegierte VO (EU) 2024/856 (EUR-Lex)</a> · <a href="https://www.eba.europa.eu/regulation-and-policy/supervisory-review-and-evaluation-srep-and-pillar-2/guidelines-management-interest-rate-risk-arising-non-trading-book-activities" target="_blank" rel="noopener">EBA/GL/2018/02</a> · <a href="https://www.bis.org/basel_framework/chapter/SRP/31.htm" target="_blank" rel="noopener">BCBS SRP31</a></p>
   </div>
+</section>
+
+
+<section id="p-csrbb" role="tabpanel" aria-labelledby="tab-csrbb" hidden>
+  <div class="notice warn">⚠ <b>Beispieldaten:</b> Volumina, Anfangsspreads und Schocks in diesem Reiter sind <b>illustrative Annahmen</b>, keine Marktdaten und keine aufsichtlichen Vorgaben (EBA/GL/2022/14 verlangt CSRBB-Messung, nennt aber keine Standardschocks). Die Zinskurve (Diskontierung) ist die echte EZB-Kurve.</div>
+  <div class="card controls"><div class="row gap wrap">
+    <label class="fld inline"><span>Szenario</span><select id="csScen"></select></label>
+    <label class="fld inline"><span>Kernkapital (Mio. €, Beispiel)</span><input id="csT1" type="text" inputmode="decimal" value="150" size="6"></label>
+    <button class="btn ghost" id="csReset">Beispiel zurücksetzen</button>
+  </div></div>
+  <div class="kpis" id="csKpis"></div>
+  <div class="card" id="csPredict"></div>
+  <div class="grid two">
+    <div class="card"><div class="card-h"><h2>Spread-Schock je Rating (bp)</h2><span class="pill">Annahme</span></div>
+      <div class="table-wrap"><table class="tbl edit" id="csShockTbl"></table></div>
+      <p class="muted small">Schock je Position = Rating-Schock × Laufzeitfaktor (2Y 0,8 · 5Y 1,0 · 10Y 1,1). Spreads werden bei 0 bp gekappt.</p></div>
+    <figure class="card"><figcaption><h2>ΔPV je Rating</h2><span class="muted small">Mio. €</span></figcaption><div id="csChart"></div></figure>
+  </div>
+  <div class="card"><div class="card-h"><h2>CS01 und ΔPV je Rating × Bucket</h2><span class="pill">Mio. € · Beispieldaten</span></div>
+    <div class="table-wrap"><table class="tbl" id="csTable"></table></div>
+    <div class="learn-hint"><b>CS01</b> = Barwertänderung bei +1 bp Spread (negativ für Long-Positionen). ΔPV wird <em>voll neu bewertet</em>; die Differenz zur linearen Näherung CS01·Δs ist der Konvexitätseffekt.</div></div>
+</section>
+
+<section id="p-eve" role="tabpanel" aria-labelledby="tab-eve" hidden>
+  <div class="notice warn">⚠ <b>Beispieldaten:</b> Das Bankbuch ist <b>synthetisch</b> (Mio. €). Kurve und Szenarioschocks sind echt (EZB bzw. EBA/DelVO 2024/856). Eigene Positionen: Tabelle bearbeiten.</div>
+  <div class="card controls"><div class="row gap wrap">
+    <label class="fld inline"><span>Kernkapital Tier 1 (Mio. €)</span><input id="evT1" type="text" inputmode="decimal" value="150" size="6"></label>
+    <label class="fld inline"><span>Schwelle EVE (% T1)</span><input id="evSotE" type="text" inputmode="decimal" value="15" size="3"></label>
+    <label class="fld inline"><span>Schwelle NII (% T1)</span><input id="evSotN" type="text" inputmode="decimal" value="5" size="3"></label>
+    <label class="chk"><input type="checkbox" id="evFloor" checked> Post-Schock-Floor</label>
+    <button class="btn ghost" id="evReset">Beispiel zurücksetzen</button>
+    <button class="btn" id="evToKr">→ EVE-KR01 in Sensitivitäten übernehmen</button>
+  </div></div>
+  <div class="kpis" id="evKpis"></div>
+  <div class="card" id="evPredict"></div>
+  <div class="grid two wide-left">
+    <div class="card"><div class="card-h"><h2>Ergebnis je Szenario</h2><span class="pill" id="evPill"></span></div>
+      <div class="table-wrap"><table class="tbl" id="evTable"></table></div>
+      <div class="learn-hint">EVE-Test: schlechtester ΔEVE der <b>sechs</b> Szenarien gegen −15 % Tier 1 (Art. 98 (5) CRD). NII-Test: ΔNII der <b>zwei parallelen</b> Szenarien gegen die NII-Schwelle (Standard hier 5 % T1; Schwelle bitte im Rechtstext prüfen – Quellen nennen auch 2,5 % aus dem EBA-Entwurf).</div></div>
+    <figure class="card"><figcaption><h2>ΔEVE / Tier 1</h2><span class="muted small">Schwelle −15 %</span></figcaption><div id="evChart"></div></figure>
+  </div>
+  <div class="grid two">
+    <div class="card"><div class="card-h"><h2>Bankbuch (Beispiel)</h2><span class="pill">Mio. €</span></div>
+      <div class="table-wrap"><table class="tbl edit" id="evBook"></table></div></div>
+    <div class="card prose"><h2>Annahmen &amp; Grenzen</h2><ul>
+      <li>EVE = Σ Barwert Aktiva − Σ Barwert Passiva, <b>ohne Eigenkapital</b>, Diskontierung mit der EZB-AAA-Kurve (stetig) + Schock, Kupons enthalten Margen.</li>
+      <li>Schock je Cashflow-Laufzeit <i>t</i> (exakt, nicht je Bucket-Mitte), Post-Schock-Floor −1,5 % + 3 bp/Jahr.</li>
+      <li><b>NMD:</b> Kernanteil verteilt in gleichen Jahrestranchen, Ø-Laufzeit ≤ 5 Jahre (EBA/GL/2022/14), kein Zinsstrom; für NII Weitergabe β, Einlagenzins ≥ 0.</li>
+      <li><b>ΔNII</b> 12 Monate, konstante Bilanz: Reset-Positionen ab Reset-Termin, auslaufende Positionen zum Marktzins ersetzt (Annuität: Tilgung im Mittel nach 6 M).</li>
+      <li>Keine Optionalitäten (Vorfälligkeit, Zinsfloors), keine Fremdwährung, keine Derivate.</li></ul></div>
+  </div>
+</section>
+
+<section id="p-backtest" role="tabpanel" aria-labelledby="tab-backtest" hidden>
+  <div class="notice">Echte Daten: EZB-AAA-Zinsstrukturkurve, <span id="btMeta">…</span>. Prognosefehler = Prognose − Realisierung in bp (Out-of-sample, expandierendes Fenster, ≥ 60 Monate Training).</div>
+  <div class="card controls"><div class="row gap wrap">
+    <label class="fld inline"><span>Auswertung ab Ursprung</span><select id="btFrom"><option value="">alle (ab 2009-09)</option><option value="2015-01-01">ab 2015</option><option value="2022-01-01">ab 2022 (Zinswende)</option></select></label>
+    <label class="fld inline"><span>Horizont (Tabelle)</span><select id="btH"><option>1</option><option>3</option><option>6</option><option selected>12</option></select></label>
+    <span class="muted small" id="btInfo"></span>
+  </div></div>
+  <div class="grid two">
+    <figure class="card"><figcaption><h2>RMSE je Laufzeit</h2><span class="muted small">bp, gewählter Horizont</span></figcaption><div id="btChart"></div></figure>
+    <div class="card"><div class="card-h"><h2>Verhältnis zum Random Walk</h2><span class="muted small">RMSE-Modell / RMSE-RW (geom. Mittel über Laufzeiten) – &lt; 1 heißt besser</span></div>
+      <div class="table-wrap"><table class="tbl" id="btRel"></table></div>
+      <div class="learn-hint">Der Random Walk ist bei Zinskurven ein sehr starker Benchmark. Ein Modell, das ihn nicht schlägt, ist kein Fehler der App, sondern ein typisches Ergebnis (Diebold &amp; Li 2006 fanden Vorteile eher bei längeren Horizonten und anderen Stichproben).</div></div>
+  </div>
+  <div class="card"><div class="card-h"><h2>RMSE (bp) nach Modell und Laufzeit</h2></div><div class="table-wrap"><table class="tbl" id="btTable"></table></div>
+    <div class="table-wrap" style="margin-top:12px"><table class="tbl" id="btHor"></table></div>
+    <p class="muted small" id="btModels"></p></div>
+</section>
+
+<section id="p-guide" role="tabpanel" aria-labelledby="tab-guide" hidden>
+  <div class="card prose guide" id="guideBody"><p class="muted">Lade Guide …</p></div>
 </section>
 
 <section id="p-lernen" role="tabpanel" aria-labelledby="tab-lernen" hidden>

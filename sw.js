@@ -1,6 +1,6 @@
 // Offline: App-Shell cache-first, Kurvendaten network-first mit Cache-Fallback. ECB-API wird nicht abgefangen.
-const V = 'zkl-v1';
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon.svg', 'src/app.js', 'src/core.js', 'src/data.js', 'src/charts.js', 'src/style.css', 'vendor/katex/katex.min.js', 'vendor/katex/auto-render.min.js', 'vendor/katex/katex.min.css', 'data/curve.json'];
+const V = 'zkl-v2';
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon.svg', 'src/app.js', 'src/core.js', 'src/data.js', 'src/charts.js', 'src/extra-ui.js', 'src/csrbb.js', 'src/irrbb.js', 'src/backtest.js', 'src/md.js', 'src/guide.md', 'data/history.json', 'src/style.css', 'vendor/katex/katex.min.js', 'vendor/katex/auto-render.min.js', 'vendor/katex/katex.min.css', 'data/curve.json'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {

@@ -29,6 +29,13 @@ pages:
         echo "WARNUNG: EZB-Abruf fehlgeschlagen – nutze eingecheckte data/curve.json"
         rm -f data/curve.json.new
       fi
+    - |
+      if node scripts/fetch-history.mjs data/history.json.new; then
+        mv data/history.json.new data/history.json
+      else
+        echo "WARNUNG: Historie-Abruf fehlgeschlagen – nutze eingecheckte data/history.json"
+        rm -f data/history.json.new
+      fi
     - npm test
     - mkdir -p public
     - cp -r index.html sw.js manifest.webmanifest src vendor icons data public/

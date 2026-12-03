@@ -1,6 +1,7 @@
 import * as C from './core.js';
 import { loadCurve } from './data.js';
 import { lineChart, barChart, waterfallChart } from './charts.js';
+import { initExtra, renderExtra } from './extra-ui.js';
 
 const $ = (id) => document.getElementById(id);
 const nf = (d) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -216,6 +217,7 @@ function renderResults() {
     const R = compute();
     renderSums();
     renderCurve(R); renderScen(R); renderLab();
+    renderExtra(D);
     saveState();
   });
 }
@@ -354,6 +356,7 @@ async function init(manual) {
   if (window.renderMathInElement && !init.math) { init.math = true; renderMathInElement(document.body, { delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }], throwOnError: false }); }
 }
 
+initExtra({ applyRows: (rows, name) => { state.rows = rows.map((r) => ({ ...r })); state.name = name; $('pfName').value = name; renderBucketTable(); renderResults(); toast('Sensitivitäten ersetzt: ' + name); document.getElementById('tab-portfolio').click(); } });
 restoreState();
 $('pfName').value = state.name;
 renderPfList();
