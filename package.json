@@ -1,0 +1,16 @@
+{
+  "name": "zinskurven-lab",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zinskurven-Lab – PV01/Key-Rate-Sensitivitäten auf die aktuelle EZB-Zinskurve anwenden (statische Web-App, nur öffentliche/synthetische Daten)",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "fetch": "node scripts/fetch-curve.mjs data/curve.json 2",
+    "serve": "python3 -m http.server 8080",
+    "e2e": "node tests/e2e.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.49.0"
+  }
+}
