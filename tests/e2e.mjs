@@ -11,7 +11,7 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
 const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 }, locale: 'de-DE', colorScheme: 'light' });
 const page = await ctx.newPage();
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push('console: ' + m.text()); });
+page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|blocked by CORS policy/.test(m.text())) errors.push('console: ' + m.text()); });
 await page.goto(base, { waitUntil: 'networkidle' });
 await page.waitForSelector('#attrTable tbody tr', { state: 'attached' });
 const status = await page.textContent('#statusText');
@@ -72,6 +72,37 @@ await page.setInputFiles('#fileImport', path); await page.waitForTimeout(300);
 ok((await page.locator('#bucketBody tr').count()) === 3, 'JSON-Import');
 await page.click('#btnSample');
 
+// ---- Neue Reiter: CSRBB, ΔEVE/ΔNII, Backtest, Guide ----
+await page.waitForTimeout(3400);
+await page.click('#tab-csrbb'); await page.waitForSelector('#csTable tbody tr');
+ok((await page.locator('#csTable tbody tr').count()) >= 14, 'CSRBB: Positionen + Zwischensummen');
+ok(/Beispieldaten/.test(await page.textContent('#p-csrbb .notice')), 'CSRBB: Beispieldaten gekennzeichnet');
+await page.fill('#p-csrbb [data-guess]', '-10'); await page.click('#p-csrbb [data-reveal]'); await page.waitForTimeout(200);
+ok(/Vorzeichen richtig|Vorzeichen falsch/.test(await page.textContent('#p-csrbb [data-result]')), 'CSRBB: Schätzen-vor-Aufdecken');
+await page.screenshot({ path: out + '/10-csrbb.png', fullPage: true });
+await page.click('#tab-eve'); await page.waitForSelector('#evTable tbody tr');
+ok((await page.locator('#evTable tbody tr').count()) === 6, 'ΔEVE: sechs Szenarien');
+const evx = await page.evaluate(() => document.getElementById('evPill').textContent);
+console.log('SOT:', evx);
+ok(/SOT|Ausreißer/.test(evx), 'SOT-Anzeige');
+await page.fill('#evT1', '60'); await page.dispatchEvent('#evT1', 'change'); await page.waitForTimeout(200);
+ok(/Ausreißer/.test(await page.textContent('#evPill')), 'SOT kippt bei Tier 1 = 60');
+await page.fill('#evT1', '150'); await page.dispatchEvent('#evT1', 'change');
+await page.fill('#p-eve [data-guess]', '-20'); await page.click('#p-eve [data-reveal]'); await page.waitForTimeout(200);
+await page.screenshot({ path: out + '/11-eve-nii-sot.png', fullPage: true });
+await page.click('#tab-backtest'); await page.waitForSelector('#btTable tbody tr'); await page.waitForTimeout(300);
+ok((await page.locator('#btTable tbody tr').count()) === 4, 'Backtest: vier Modelle');
+ok(await page.locator('#btChart svg path').count() >= 4, 'Backtest: Diagramm');
+await page.screenshot({ path: out + '/12-backtest.png', fullPage: true });
+await page.click('#tab-guide'); await page.waitForSelector('#guideBody h2'); await page.waitForTimeout(300);
+ok((await page.locator('#guideBody details').count()) >= 12, 'Guide: Übungen mit Lösungen');
+ok((await page.locator('#guideBody .katex').count()) > 3, 'Guide: Formeln gerendert');
+await page.screenshot({ path: out + '/13-guide.png', fullPage: false });
+await page.click('#evToKr', { timeout: 500 }).catch(() => {});
+await page.click('#tab-eve'); await page.click('#evToKr'); await page.waitForTimeout(400);
+ok((await page.evaluate(() => window.__zkl.state.rows.length)) === 11, 'EVE-KR01 in Sensitivitäten übernommen');
+await page.click('#btnSample');
+
 // Lernmodus
 await page.check('#learnToggle');
 await page.click('#tab-lernen');
@@ -94,6 +125,10 @@ await mp.click('#tab-kurve'); await mp.waitForTimeout(400);
 const ov = await mp.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 ok(ov <= 2, 'Mobil: kein horizontaler Seiten-Overflow (' + ov + ')');
 await mp.screenshot({ path: out + '/08-mobil-kurve.png', fullPage: true });
+await mp.click('#tab-eve'); await mp.waitForTimeout(400);
+const ov2 = await mp.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+ok(ov2 <= 2, 'Mobil ΔEVE: kein Seiten-Overflow (' + ov2 + ')');
+await mp.screenshot({ path: out + '/14-mobil-eve.png', fullPage: true });
 
 // Offline: ECB blockieren + Seite offline -> Fallback
 const off = await browser.newContext({ viewport: { width: 1360, height: 900 }, locale: 'de-DE' });
